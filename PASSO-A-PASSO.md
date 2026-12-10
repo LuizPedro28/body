@@ -1,5 +1,8 @@
 # BodyTrack no GitHub Pages — versão simples (sem build)
 
+v0.4.0: Alimentação (diário), Evolução (peso, medidas e fotos), Atividades e Relatórios já funcionam.
+Se você já instalou a versão anterior, basta enviar os arquivos de novo (substituindo os antigos). Seus dados atuais são mantidos.
+
 Esta versão é só arquivos soltos: index.html, app.js, styles.css, sw.js, manifest.webmanifest e a pasta icons.
 
 ## 1) Enviar os arquivos
