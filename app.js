@@ -14,13 +14,13 @@ function load() {
   try {
     const r = JSON.parse(localStorage.getItem(KEY))
     if (r && Array.isArray(r.weights)) {
-      const d = { profile: { ...DEFAULT_PROFILE, ...r.profile }, weights: r.weights, foods: r.foods || [], measures: r.measures || [], activities: r.activities || [] }
+      const d = { profile: { ...DEFAULT_PROFILE, ...r.profile }, weights: r.weights, foods: r.foods || [], measures: r.measures || [], activities: r.activities || [], lvtSeen: Array.isArray(r.lvtSeen) ? r.lvtSeen : [], lvtSync: r.lvtSync !== false }
       const ids = [...d.weights, ...d.foods, ...d.measures, ...d.activities].map(x => x.id || 0)
       d.nextId = Math.max(r.nextId || 1, 1 + ids.reduce((a, b) => Math.max(a, b), 0))
       return d
     }
   } catch (e) { /* sem dados ainda */ }
-  return { profile: { ...DEFAULT_PROFILE }, weights: [], foods: [], measures: [], activities: [], nextId: 1 }
+  return { profile: { ...DEFAULT_PROFILE }, weights: [], foods: [], measures: [], activities: [], lvtSeen: [], lvtSync: true, nextId: 1 }
 }
 let data = load()
 function save() {
@@ -283,7 +283,7 @@ function activitiesPage() {
   <form data-form="activity" class="form-grid" novalidate><label>Tipo<select name="type">${ACT_TYPES.map(t => `<option ${ed && ed.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Data<input name="date" type="date" max="${today()}" required value="${ed ? esc(ed.date) : today()}"/></label><label class="full">Treino / descrição<input name="title" maxlength="80" placeholder="Ex.: Peito e tríceps, Corrida leve" value="${ed ? esc(ed.title) : ''}"/></label>
   <label>Duração (min)<input name="minutes" type="text" inputmode="numeric" value="${ed && ed.minutes != null ? ed.minutes : ''}"/></label><label>Calorias (opcional)<input name="kcal" type="text" inputmode="numeric" value="${ed && ed.kcal != null ? ed.kcal : ''}"/></label><label>Distância km (opcional)<input name="km" type="text" inputmode="decimal" value="${ed && ed.km != null ? esc(String(ed.km).replace('.', ',')) : ''}"/></label><label class="full">Observação <span class="muted">(opcional)</span><textarea name="note" rows="2" maxlength="300">${ed ? esc(ed.note) : ''}</textarea></label>
   <p class="form-error full" hidden></p><button class="primary-btn full">${ed ? 'Salvar alterações' : 'Salvar atividade'}</button></form></section>
-  <section class="panel"><div class="panel-heading"><div><h2>Histórico</h2><p>Mais recentes primeiro</p></div></div>${list.length === 0 ? '<div class="empty-state">Nenhuma atividade registrada ainda.</div>' : `<div class="entry-list">${list.map(x => `<div class="entry-row"><div class="entry-date"><strong>${esc(x.type)}${x.title ? ' · ' + esc(x.title) : ''}</strong><span>${esc(fmtDate(x.date))}${x.minutes ? ' · ' + x.minutes + ' min' : ''}${x.km ? ' · ' + fmt1(x.km) + ' km' : ''}${x.kcal ? ' · ' + fmt0(x.kcal) + ' kcal' : ''}</span>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>${rowActions('activity', x.id)}</div>`).join('')}</div>`}</section></div></div>`
+  <section class="panel"><div class="panel-heading"><div><h2>Histórico</h2><p>Mais recentes primeiro</p></div></div>${list.length === 0 ? '<div class="empty-state">Nenhuma atividade registrada ainda.</div>' : `<div class="entry-list">${list.map(x => `<div class="entry-row"><div class="entry-date"><strong>${esc(x.type)}${x.title ? ' · ' + esc(x.title) : ''}</strong><span>${esc(fmtDate(x.date))}${x.lvt ? ' · LV Tracker' : ''}${x.minutes ? ' · ' + x.minutes + ' min' : ''}${x.km ? ' · ' + fmt1(x.km) + ' km' : ''}${x.kcal ? ' · ' + fmt0(x.kcal) + ' kcal' : ''}</span>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>${rowActions('activity', x.id)}</div>`).join('')}</div>`}</section></div></div>`
 }
 
 /* ---------- relatórios ---------- */
@@ -345,6 +345,7 @@ function settingsPage() {
   const p = data.profile
   return `<div class="page-stack">${heading('PERSONALIZAÇÃO', 'Configurações', 'Gerencie seu perfil e suas metas.', '<button class="secondary-btn" data-action="back">Voltar ao dashboard</button>')}
   <section class="panel settings-panel"><form data-form="settings"><label class="settings-name">Nome do projeto<input name="name" value="${esc(p.name)}" required/></label><div class="settings-grid">${FIELDS.map(([k, l]) => `<label>${l}<input name="${k}" type="number" min="0" step="any" inputmode="decimal" value="${esc(p[k])}" required/></label>`).join('')}</div><p class="success-message" hidden></p><button class="primary-btn">Salvar configurações</button></form></section>
+  <section class="panel settings-panel"><div class="panel-heading"><div><h2>LV Tracker</h2><p>Treinos enviados automaticamente</p></div></div><label class="switch-row"><input type="checkbox" id="lvt-toggle" ${data.lvtSync ? 'checked' : ''}/><span>Importar treinos do LV Tracker automaticamente</span></label><p class="backup-hint" id="lvt-status">${esc(lvtStatusText())}</p><div class="backup-actions"><button type="button" class="secondary-btn" data-action="lvt-sync">Sincronizar agora</button></div></section>
   <section class="panel settings-panel"><div class="panel-heading"><div><h2>Backup dos dados</h2><p>Seus dados ficam só neste aparelho</p></div></div><p class="backup-hint">Se você limpar os dados do navegador, desinstalar o app ou trocar de celular, tudo some. Exporte um backup de vez em quando (inclui peso, alimentação, medidas, atividades e fotos) e guarde no Drive, e-mail ou WhatsApp.</p>
   <div class="backup-actions"><button type="button" class="primary-btn" data-action="export">Exportar backup</button><button type="button" class="secondary-btn" data-action="import">Restaurar backup</button><input type="file" id="import-file" accept="application/json,.json"/></div><p class="success-message" id="backup-msg" style="margin-top:14px" ${state.backupMsg ? '' : 'hidden'}>${esc(state.backupMsg)}</p></section></div>`
 }
@@ -359,6 +360,45 @@ function modalHTML() {
   if (!a || a === b) return ''
   const cell = f => `<figure><img src="${state.photoUrls[f.id]}" alt="Foto"/><figcaption>${esc(fmtDate(f.date))} · ${esc(f.label)}</figcaption></figure>`
   return `<button class="modal-scrim" data-action="close-modal" aria-label="Fechar"></button><div class="modal-card wide"><div class="compare">${cell(a)}${cell(b)}</div><div class="modal-bar"><span>Primeira e última foto</span><button class="icon-btn" data-action="close-modal" aria-label="Fechar">${icon('x', 16)}</button></div></div>`
+}
+
+/* ---------- LV Tracker (mesmo endereço luizpedro28.github.io) ---------- */
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg
+  document.body.appendChild(t); setTimeout(() => t.remove(), 4500)
+}
+function lvtLogs() {
+  try { const r = JSON.parse(localStorage.getItem('lvt_logs')); return Array.isArray(r) ? r : null } catch (e) { return null }
+}
+/* Importa cada treino finalizado no LV Tracker como atividade de musculação. Idempotente: cada treino entra uma única vez. */
+function syncLvt(force) {
+  if (!data.lvtSync && !force) return 0
+  const logs = lvtLogs(); if (!logs) return 0
+  const seen = new Set(data.lvtSeen); let n = 0, changed = false
+  for (const l of [...logs].reverse()) {
+    if (!l || typeof l.date !== 'string' || seen.has(l.date)) continue
+    const when = new Date(l.date); if (isNaN(when)) continue
+    seen.add(l.date); changed = true
+    const rows = Array.isArray(l.rows) ? l.rows : []
+    if (!rows.length) continue
+    const vol = rows.reduce((s, r) => s + (+r.kg || 0) * (+r.reps || 0), 0), exs = new Set(rows.map(r => r.exercise)).size
+    const sec = Number(l.durationSec), mins = isFinite(sec) && sec > 0 ? Math.max(1, Math.round(sec / 60)) : null
+    data.activities.push({ id: nextId(), type: 'Musculação', date: when.toLocaleDateString('en-CA'), title: String(l.name || 'Treino').slice(0, 80), minutes: mins, kcal: null, km: null, note: `${rows.length} séries · ${exs} exercício${exs === 1 ? '' : 's'} · volume ${fmt0(vol)} kg`, lvt: l.date })
+    n++
+  }
+  if (changed) { data.lvtSeen = [...seen]; save() }
+  return n
+}
+function lvtStatusText() {
+  const logs = lvtLogs(), got = data.activities.filter(a => a.lvt).length
+  if (!logs) return 'Não encontrei treinos do LV Tracker neste navegador. Abra o LV Tracker pelo endereço luizpedro28.github.io, no mesmo navegador, e finalize um treino.'
+  return `${logs.length} treino${logs.length === 1 ? '' : 's'} no LV Tracker · ${got} já ${got === 1 ? 'está' : 'estão'} nas Atividades.`
+}
+function afterLvtSync(n) {
+  if (!n) return
+  toast(`${n} treino${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'} do LV Tracker.`)
+  const a = document.activeElement
+  if (!a || !['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)) render()
 }
 
 /* ---------- render ---------- */
@@ -386,7 +426,7 @@ async function exportBackup() {
   let photos = []
   try { photos = await Promise.all((await idb.all()).map(async p => ({ date: p.date, label: p.label, createdAt: p.createdAt, dataUrl: await blobToDataURL(p.blob) }))) } catch (e) { /* sem fotos */ }
   const strip = ({ id, ...r }) => r
-  const out = { app: 'bodytrack', version: 2, exportedAt: new Date().toISOString(), profile: { id: 'main', ...data.profile }, weights: data.weights.map(strip), foods: data.foods.map(strip), measures: data.measures.map(strip), activities: data.activities.map(strip), photos }
+  const out = { app: 'bodytrack', version: 2, exportedAt: new Date().toISOString(), profile: { id: 'main', ...data.profile }, weights: data.weights.map(strip), foods: data.foods.map(strip), measures: data.measures.map(strip), activities: data.activities.map(strip), lvtSeen: data.lvtSeen, lvtSync: data.lvtSync, photos }
   const name = `bodytrack-backup-${today()}.json`
   const blob = new Blob([JSON.stringify(out)], { type: 'application/json' })
   try {
@@ -407,17 +447,18 @@ function parseBackup(text) {
   const weights = b.weights.map(w => { if (!w || !isN(w.weightKg) || !isD(w.date)) throw bad('Backup contém registros de peso inválidos.'); return { weightKg: w.weightKg, date: w.date.slice(0, 10), note: str(w.note), createdAt: str(w.createdAt) || new Date().toISOString() } })
   const foods = arr('foods').map(f => { if (!f || !str(f.name) || !isD(f.date) || !isN(f.kcal)) throw bad('Backup contém alimentos inválidos.'); return { date: f.date.slice(0, 10), meal: MEALS.includes(f.meal) ? f.meal : MEALS[0], name: f.name, kcal: f.kcal, p: isN(f.p) ? f.p : 0, c: isN(f.c) ? f.c : 0, g: isN(f.g) ? f.g : 0 } })
   const measures = arr('measures').map(m => { if (!m || !isD(m.date)) throw bad('Backup contém medidas inválidas.'); const o = { date: m.date.slice(0, 10) }; MEASURES.forEach(([k]) => { if (isN(m[k])) o[k] = m[k] }); return o })
-  const activities = arr('activities').map(a => { if (!a || !isD(a.date) || !ACT_TYPES.includes(a.type)) throw bad('Backup contém atividades inválidas.'); return { date: a.date.slice(0, 10), type: a.type, title: str(a.title), minutes: isN(a.minutes) ? a.minutes : null, kcal: isN(a.kcal) ? a.kcal : null, km: isN(a.km) ? a.km : null, note: str(a.note) } })
+  const activities = arr('activities').map(a => { if (!a || !isD(a.date) || !ACT_TYPES.includes(a.type)) throw bad('Backup contém atividades inválidas.'); return { date: a.date.slice(0, 10), type: a.type, title: str(a.title), minutes: isN(a.minutes) ? a.minutes : null, kcal: isN(a.kcal) ? a.kcal : null, km: isN(a.km) ? a.km : null, note: str(a.note), ...(str(a.lvt) ? { lvt: a.lvt } : {}) } })
   const photos = arr('photos').filter(p => p && isD(p.date) && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/')).map(p => ({ date: p.date.slice(0, 10), label: str(p.label) || 'Outra', createdAt: str(p.createdAt), dataUrl: p.dataUrl }))
   let profile = null
   if (b.profile && typeof b.profile === 'object') { const { id, ...rest } = b.profile; profile = { ...DEFAULT_PROFILE, ...rest } }
-  return { weights, foods, measures, activities, photos, profile }
+  return { weights, foods, measures, activities, photos, profile, lvtSeen: arr('lvtSeen').filter(x => typeof x === 'string'), lvtSync: b.lvtSync !== false }
 }
 async function restoreBackup(b) {
   const withIds = l => l.map(x => ({ id: nextId(), ...x }))
   data.nextId = 1
   data.weights = withIds(b.weights); data.foods = withIds(b.foods); data.measures = withIds(b.measures); data.activities = withIds(b.activities)
   if (b.profile) data.profile = b.profile
+  data.lvtSeen = b.lvtSeen; data.lvtSync = b.lvtSync
   save()
   try {
     await idb.clear()
@@ -465,6 +506,11 @@ document.addEventListener('click', async ev => {
     case 'copy-report': {
       const t = reportText(reportData(state.reportDays))
       try { await navigator.clipboard.writeText(t); el.lastChild.textContent = ' Copiado!' } catch (e) { prompt('Copie o resumo:', t) }
+      break
+    }
+    case 'lvt-sync': {
+      const n = syncLvt(true)
+      if (n) afterLvtSync(n); else { toast(lvtLogs() ? 'Nenhum treino novo no LV Tracker.' : 'Não encontrei dados do LV Tracker neste navegador.'); const st = $('#lvt-status'); if (st) st.textContent = lvtStatusText() }
       break
     }
     case 'export': { const n = await exportBackup(); const m = $('#backup-msg'); m.textContent = 'Backup gerado: ' + n; m.hidden = false; break }
@@ -527,6 +573,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', async ev => {
   const t = ev.target
   if (t.id === 'food-date') { if (t.value) { state.foodDate = t.value; render() } return }
+  if (t.id === 'lvt-toggle') { data.lvtSync = t.checked; save(); if (t.checked) afterLvtSync(syncLvt()); return }
   if (t.id === 'measure-key') { state.mKey = t.value; render(); return }
   if (t.id === 'photo-file') {
     const f = t.files[0], form = t.form; t.value = ''; if (!f) return
@@ -551,6 +598,10 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) { state.modal = null; render() } })
 
 /* ---------- início ---------- */
+syncLvt()
 render()
+window.addEventListener('storage', e => { if (e.key === 'lvt_logs') afterLvtSync(syncLvt()) })
+window.addEventListener('focus', () => afterLvtSync(syncLvt()))
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') afterLvtSync(syncLvt()) })
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}))
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
