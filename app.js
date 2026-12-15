@@ -375,18 +375,41 @@ function syncLvt(force) {
   if (!data.lvtSync && !force) return 0
   const logs = lvtLogs(); if (!logs) return 0
   const seen = new Set(data.lvtSeen); let n = 0, changed = false
+  let deleted = []; try { const r = JSON.parse(localStorage.getItem('lvt_deleted')); if (Array.isArray(r)) deleted = r } catch (e) {}
+  for (const k of deleted) {
+    const i = data.activities.findIndex(a => a.lvt === k)
+    if (i >= 0) { data.activities.splice(i, 1); changed = true }
+  }
   for (const l of [...logs].reverse()) {
-    if (!l || typeof l.date !== 'string' || seen.has(l.date)) continue
+    if (!l || typeof l.date !== 'string') continue
+    const key = typeof l.uid === 'string' && l.uid ? l.uid : l.date
+    const rev = Number(l.rev) || 0
+    const act = data.activities.find(a => a.lvt === key)
+    if (act && (Number(act.lvtRev) || 0) === rev) continue
+    if (!act && seen.has(key)) { if (!rev) continue; if (deleted.includes(key)) continue }
     const when = new Date(l.date); if (isNaN(when)) continue
-    seen.add(l.date); changed = true
+    seen.add(key); changed = true
     const rows = Array.isArray(l.rows) ? l.rows : []
     if (!rows.length) continue
     const vol = rows.reduce((s, r) => s + (+r.kg || 0) * (+r.reps || 0), 0), exs = new Set(rows.map(r => r.exercise)).size
     const sec = Number(l.durationSec), mins = isFinite(sec) && sec > 0 ? Math.max(1, Math.round(sec / 60)) : null
-    data.activities.push({ id: nextId(), type: 'Musculação', date: when.toLocaleDateString('en-CA'), title: String(l.name || 'Treino').slice(0, 80), minutes: mins, kcal: null, km: null, note: `${rows.length} séries · ${exs} exercício${exs === 1 ? '' : 's'} · volume ${fmt0(vol)} kg`, lvt: l.date })
-    n++
+    const fields = { date: when.toLocaleDateString('en-CA'), title: String(l.name || 'Treino').slice(0, 80), minutes: mins, note: `${rows.length} séries · ${exs} exercício${exs === 1 ? '' : 's'} · volume ${fmt0(vol)} kg`, lvtRev: rev }
+    if (act) { Object.assign(act, fields); n++ }
+    else { data.activities.push({ id: nextId(), type: 'Musculação', kcal: null, km: null, lvt: key, ...fields }); n++ }
   }
   if (changed) { data.lvtSeen = [...seen]; save() }
+  return n
+}
+/* Traz pesos registrados no LV Tracker (só datas que ainda não existem aqui). */
+function syncLvtWeights() {
+  let arr; try { arr = JSON.parse(localStorage.getItem('lvt_bodylog')) } catch (e) { return 0 }
+  if (!Array.isArray(arr)) return 0
+  const have = new Set(data.weights.map(w => w.date)); let n = 0
+  for (const e of arr) {
+    const kg = Number(e && e.kg)
+    if (e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && kg >= 20 && kg <= 400 && !have.has(e.date)) { data.weights.push({ id: nextId(), date: e.date, weightKg: Math.round(kg * 10) / 10 }); have.add(e.date); n++ }
+  }
+  if (n) save()
   return n
 }
 function lvtStatusText() {
@@ -395,8 +418,10 @@ function lvtStatusText() {
   return `${logs.length} treino${logs.length === 1 ? '' : 's'} no LV Tracker · ${got} já ${got === 1 ? 'está' : 'estão'} nas Atividades.`
 }
 function afterLvtSync(n) {
+  const w = syncLvtWeights()
+  if (w) { toast(`${w} peso${w === 1 ? '' : 's'} trazido${w === 1 ? '' : 's'} do LV Tracker.`); render(); return }
   if (!n) return
-  toast(`${n} treino${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'} do LV Tracker.`)
+  toast(`${n} treino${n === 1 ? '' : 's'} sincronizado${n === 1 ? '' : 's'} com o LV Tracker.`)
   const a = document.activeElement
   if (!a || !['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)) render()
 }
@@ -447,7 +472,7 @@ function parseBackup(text) {
   const weights = b.weights.map(w => { if (!w || !isN(w.weightKg) || !isD(w.date)) throw bad('Backup contém registros de peso inválidos.'); return { weightKg: w.weightKg, date: w.date.slice(0, 10), note: str(w.note), createdAt: str(w.createdAt) || new Date().toISOString() } })
   const foods = arr('foods').map(f => { if (!f || !str(f.name) || !isD(f.date) || !isN(f.kcal)) throw bad('Backup contém alimentos inválidos.'); return { date: f.date.slice(0, 10), meal: MEALS.includes(f.meal) ? f.meal : MEALS[0], name: f.name, kcal: f.kcal, p: isN(f.p) ? f.p : 0, c: isN(f.c) ? f.c : 0, g: isN(f.g) ? f.g : 0 } })
   const measures = arr('measures').map(m => { if (!m || !isD(m.date)) throw bad('Backup contém medidas inválidas.'); const o = { date: m.date.slice(0, 10) }; MEASURES.forEach(([k]) => { if (isN(m[k])) o[k] = m[k] }); return o })
-  const activities = arr('activities').map(a => { if (!a || !isD(a.date) || !ACT_TYPES.includes(a.type)) throw bad('Backup contém atividades inválidas.'); return { date: a.date.slice(0, 10), type: a.type, title: str(a.title), minutes: isN(a.minutes) ? a.minutes : null, kcal: isN(a.kcal) ? a.kcal : null, km: isN(a.km) ? a.km : null, note: str(a.note), ...(str(a.lvt) ? { lvt: a.lvt } : {}) } })
+  const activities = arr('activities').map(a => { if (!a || !isD(a.date) || !ACT_TYPES.includes(a.type)) throw bad('Backup contém atividades inválidas.'); return { date: a.date.slice(0, 10), type: a.type, title: str(a.title), minutes: isN(a.minutes) ? a.minutes : null, kcal: isN(a.kcal) ? a.kcal : null, km: isN(a.km) ? a.km : null, note: str(a.note), ...(str(a.lvt) ? { lvt: a.lvt, lvtRev: isN(a.lvtRev) ? a.lvtRev : 0 } : {}) } })
   const photos = arr('photos').filter(p => p && isD(p.date) && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/')).map(p => ({ date: p.date.slice(0, 10), label: str(p.label) || 'Outra', createdAt: str(p.createdAt), dataUrl: p.dataUrl }))
   let profile = null
   if (b.profile && typeof b.profile === 'object') { const { id, ...rest } = b.profile; profile = { ...DEFAULT_PROFILE, ...rest } }
@@ -598,9 +623,9 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) { state.modal = null; render() } })
 
 /* ---------- início ---------- */
-syncLvt()
+syncLvt(); syncLvtWeights()
 render()
-window.addEventListener('storage', e => { if (e.key === 'lvt_logs') afterLvtSync(syncLvt()) })
+window.addEventListener('storage', e => { if (e.key === 'lvt_logs' || e.key === 'lvt_bodylog' || e.key === 'lvt_deleted') afterLvtSync(syncLvt()) })
 window.addEventListener('focus', () => afterLvtSync(syncLvt()))
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') afterLvtSync(syncLvt()) })
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}))

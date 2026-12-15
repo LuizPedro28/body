@@ -1,8 +1,8 @@
 /* BodyTrack — service worker: guarda o app no celular para funcionar sem internet.
    Atualiza sozinho: abre rápido do cache e baixa a versão nova em segundo plano. */
-const CACHE = 'bodytrack-v1'
+const CACHE = 'bodytrack-v2'
 const FILES = ['./', './index.html', './app.js', './styles.css', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon.png']
+  './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png', './favicon.png']
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' }))))).then(() => self.skipWaiting()))
