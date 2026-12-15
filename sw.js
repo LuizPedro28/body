@@ -1,6 +1,6 @@
 /* BodyTrack — service worker: guarda o app no celular para funcionar sem internet.
    Atualiza sozinho: abre rápido do cache e baixa a versão nova em segundo plano. */
-const CACHE = 'bodytrack-v2'
+const CACHE = 'bodytrack-v3'
 const FILES = ['./', './index.html', './app.js', './styles.css', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png', './favicon.png']
 

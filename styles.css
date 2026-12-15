@@ -23,3 +23,7 @@ select{font:inherit}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#253222;color:#c9f38b;border:1px solid #3a4c37;border-radius:11px;padding:11px 16px;font-size:12px;font-weight:600;max-width:calc(100vw - 32px);box-shadow:0 8px 24px #0008}
 .switch-row{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:13px;color:#cfd8cd}.switch-row input{width:20px;height:20px;accent-color:#b7ed65;flex-shrink:0}
 @media(min-width:761px){.toast{bottom:28px}}
+.reminders{display:grid;gap:8px;margin-bottom:14px}.reminder{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid #4a4326;background:#2a2615;border-radius:12px;font-size:13px;color:#e8d9a0}.reminder div{display:flex;gap:4px}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chip{background:#1f2a21;border:1px solid #2f3b31;color:#dfe8df;border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}.chip:active{background:#29372b}
+.photo-item.picked{outline:3px solid #b7ed65;outline-offset:-3px}
+.meal-head .text-btn{margin-left:6px;font-size:12px}
